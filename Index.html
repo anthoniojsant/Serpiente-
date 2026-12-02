@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Víbora</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1f1a}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action:none;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+canvas{display:block;width:100%;height:100%}
+#fs{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;background:#ffffff22;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:16px;cursor:pointer}
+#pad{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);display:none;grid-template-columns:repeat(3,var(--b));grid-template-rows:repeat(3,var(--b));gap:6px;user-select:none;-webkit-user-select:none;touch-action:none}
+#pad.land{left:auto;right:16px;transform:none}
+@media (pointer:coarse){#pad{display:grid}}
+#pad button{border:0;border-radius:22%;background:#ffffff2e;color:#fff;font-size:calc(var(--b)*.5);touch-action:none;-webkit-tap-highlight-color:transparent;padding:0}
+#pad button:active{background:#9dff6b99}
+#up{grid-area:1/2}#lf{grid-area:2/1}#rt{grid-area:2/3}#dn{grid-area:3/2}
+#pz{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;background:#ffffff22;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:16px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button id="fs" title="Pantalla completa">⛶</button><button id="pz" title="Pausa">⏸</button>
+<div id="pad"><button id="up">▲</button><button id="lf">◀</button><button id="rt">▶</button><button id="dn">▼</button></div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),padEl=document.getElementById('pad');
+let W,H,dpr,cell,cols,rows,ox,oy,hud,bot=0;
+let state='menu',snake,dir,queue,apple,score=0,best=0,last=0,acc=0,audio,msg='',msgT=-9999,msgI=0;
+const MSGS=['Hijo, te amo mucho ❤️','Estefan, ¡eres súper pro! 🏆','¿Quieres unos cachi premiums? 🍟','Te amo, hijo 💛'];
+function say(t){msg=t;msgT=performance.now()}
+try{best=+localStorage.getItem('vibora-best')||0}catch(e){}
+
+function resize(){
+  dpr=window.devicePixelRatio||1;W=innerWidth;H=innerHeight;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const touch=matchMedia('(pointer:coarse)').matches;
+  cell=Math.max(18,Math.floor(Math.min(W,H)/(touch?15:20)));
+  hud=cell*1.6;
+  const b=Math.round(Math.min(90,Math.max(52,Math.min(W,H)*0.13)));
+  const land=W>H;
+  padEl.style.setProperty('--b',b+'px');padEl.classList.toggle('land',land);
+  bot=touch&&!land?3*b+12+50:0;
+  cols=Math.floor(W/cell);rows=Math.floor((H-hud-bot)/cell);
+  ox=(W-cols*cell)/2;oy=hud+(H-hud-bot-rows*cell)/2;
+  if(snake){snake.forEach(s=>{s.x%=cols;s.y%=rows});if(apple){apple.x%=cols;apple.y%=rows}}
+}
+addEventListener('resize',resize);resize();
+
+function beep(f,d){
+  try{
+    audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+    const o=audio.createOscillator(),g=audio.createGain();
+    o.frequency.value=f;o.type='square';g.gain.value=.05;
+    o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d);
+  }catch(e){}
+}
+function placeApple(){
+  let p;
+  do{p={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)}}
+  while(snake.some(s=>s.x===p.x&&s.y===p.y));
+  apple=p;
+}
+function start(){
+  const x=Math.floor(cols/2),y=Math.floor(rows/2);
+  snake=[{x,y},{x:x-1,y},{x:x-2,y}];
+  dir={x:1,y:0};queue=[];score=0;acc=0;placeApple();state='play';say(MSGS[1]);
+}
+function turn(dx,dy){
+  if(state!=='play')return;
+  const ref=queue.length?queue[queue.length-1]:dir;
+  if(ref.x===-dx&&ref.y===-dy)return;
+  if(ref.x===dx&&ref.y===dy)return;
+  if(queue.length
